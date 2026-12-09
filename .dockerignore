@@ -1,0 +1,7 @@
+target/
+ml-service/
+.git/
+.idea/
+*.iml
+uploads/
+*.md

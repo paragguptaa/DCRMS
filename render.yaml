@@ -1,0 +1,25 @@
+databases:
+  - name: dcrms-db
+    plan: free
+    databaseName: dcrms
+    user: dcrms
+
+services:
+  - type: web
+    name: dcrms
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_HOST
+        fromDatabase: { name: dcrms-db, property: host }
+      - key: DB_PORT
+        fromDatabase: { name: dcrms-db, property: port }
+      - key: DB_NAME
+        fromDatabase: { name: dcrms-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: dcrms-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: dcrms-db, property: password }
