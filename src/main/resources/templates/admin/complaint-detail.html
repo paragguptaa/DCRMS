@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Manage Complaint')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="main-content">
+    <div class="page-header">
+        <h2><i class="fas fa-tools"></i> Manage Complaint</h2>
+        <a th:href="@{/admin/complaints}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> All Complaints</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="detail-grid">
+        <div>
+            <!-- Complaint info -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 th:text="${complaint.title}">Title</h3>
+                    <span class="badge"
+                          th:classappend="'status-' + ${complaint.status.name().toLowerCase().replace('_','-')}"
+                          th:text="${complaint.status.name().replace('_',' ')}"></span>
+                </div>
+                <div class="card-body">
+                    <div class="detail-meta">
+                        <div class="meta-item"><span class="meta-label">Ticket</span><code th:text="${complaint.ticketNumber}"></code></div>
+                        <div class="meta-item"><span class="meta-label">Citizen</span><span th:text="${complaint.complainant.fullName}"></span></div>
+                        <div class="meta-item"><span class="meta-label">Email</span><span th:text="${complaint.complainant.email}"></span></div>
+                        <div class="meta-item"><span class="meta-label">Category</span><span th:text="${complaint.category?.name()?.replace('_',' ')}">-</span></div>
+                        <div class="meta-item"><span class="meta-label">Priority</span>
+                            <span class="badge" th:classappend="'priority-' + ${complaint.priority.name().toLowerCase()}" th:text="${complaint.priority.name()}"></span>
+                        </div>
+                        <div class="meta-item" th:if="${complaint.assignedTo}">
+                            <span class="meta-label">Assigned To</span>
+                            <span th:text="${complaint.assignedTo.fullName + ' (' + complaint.assignedTo.department + ')'}"></span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Location</span>
+                            <span th:text="${complaint.location != null and !#strings.isEmpty(complaint.location) ? complaint.location : 'Not provided'}"></span>
+                            <small class="text-muted" th:if="${complaint.latitude != null and complaint.longitude != null}">
+                                <a th:href="${'https://www.openstreetmap.org/#map=18/' + complaint.latitude + '/' + complaint.longitude}"
+                                   target="_blank" rel="noopener"><i class="fas fa-map-marker-alt"></i> View on map</a>
+                            </small>
+                        </div>
+                        <div class="meta-item"><span class="meta-label">Filed</span><span th:text="${#temporals.format(complaint.createdAt,'dd MMM yyyy HH:mm')}"></span></div>
+                    </div>
+                    <div class="description-box">
+                        <h4>Description</h4>
+                        <p th:text="${complaint.description}"></p>
+                    </div>
+
+                    <div class="description-box" th:if="${complaint.imagePath}">
+                        <h4><i class="fas fa-camera"></i> Photo of the Issue</h4>
+                        <a th:href="@{/files/complaint/{id}/image(id=${complaint.id})}" target="_blank">
+                            <img th:src="@{/files/complaint/{id}/image(id=${complaint.id})}" alt="Complaint photo"
+                                 style="max-width:280px; border-radius: var(--radius-sm); border:1px solid var(--border);"/>
+                        </a>
+                        <p th:if="${complaint.predictedCategory}" class="text-muted" style="margin-top:.5rem;">
+                            <i class="fas fa-robot"></i> AI suggested category:
+                            <strong th:text="${complaint.predictedCategory}"></strong>
+                            <span th:if="${complaint.predictionConfidence}"
+                                  th:text="'(' + ${#numbers.formatDecimal(complaint.predictionConfidence * 100, 0, 0)} + '% confidence)'"></span>
+                        </p>
+                    </div>
+
+                    <div class="alert alert-warning" th:if="${complaint.duplicateOf}">
+                        <i class="fas fa-clone"></i>
+                        Filed while ticket <strong th:text="${complaint.duplicateOf.ticketNumber}"></strong>
+                        was already active nearby.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Assign -->
+            <div class="card">
+                <div class="card-header"><h3><i class="fas fa-user-check"></i> Assign to Staff</h3></div>
+                <div class="card-body">
+                    <form th:action="@{/admin/complaint/{id}/assign(id=${complaint.id})}" method="post">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Select Staff Member</label>
+                                <select name="staffId" class="form-control" required>
+                                    <option value="">-- Select Staff --</option>
+                                    <option th:each="s : ${staffList}"
+                                            th:value="${s.id}"
+                                            th:text="${s.fullName + ' (' + s.department?.name()?.replace('_',' ') + ')'}">
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-user-check"></i> Assign
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Resolution proof (view existing) -->
+            <div class="card" th:if="${complaint.resolutionProofPath}">
+                <div class="card-header"><h3><i class="fas fa-camera"></i> Resolution Proof</h3></div>
+                <div class="card-body">
+                    <p th:if="${complaint.resolutionDescription}" th:text="${complaint.resolutionDescription}"></p>
+                    <a th:href="@{/files/complaint/{id}/resolution-proof(id=${complaint.id})}"
+                       target="_blank" class="btn btn-sm btn-outline">
+                        <i class="fas fa-image"></i> View Proof Image
+                    </a>
+                </div>
+            </div>
+
+            <!-- Update Status -->
+            <div class="card">
+                <div class="card-header"><h3><i class="fas fa-edit"></i> Update Status</h3></div>
+                <div class="card-body">
+                    <form th:action="@{/admin/complaint/{id}/update(id=${complaint.id})}" method="post"
+                          enctype="multipart/form-data" id="adminUpdateForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>New Status</label>
+                                <select name="status" id="adminStatusSelect" class="form-control">
+                                    <option th:each="s : ${statuses}"
+                                            th:value="${s.name()}"
+                                            th:text="${s.name().replace('_',' ')}"
+                                            th:selected="${s == complaint.status}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Message</label>
+                            <textarea name="message" class="form-control" rows="3" required
+                                      placeholder="Admin note..."></textarea>
+                        </div>
+                        <div class="form-group" id="adminProofGroup">
+                            <label><i class="fas fa-camera"></i> Resolution Proof Image
+                                <small th:if="${complaint.resolutionProofPath == null}">(required to mark RESOLVED)</small></label>
+                            <input type="file" name="resolutionProof" id="adminProofInput"
+                                   class="form-control" accept="image/jpeg,image/png,image/webp"/>
+                        </div>
+                        <div class="form-group" id="adminDescGroup">
+                            <label>Resolution Description</label>
+                            <textarea name="resolutionDescription" class="form-control" rows="2"
+                                      placeholder="What was done to fix this?"
+                                      th:text="${complaint.resolutionDescription}"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Update</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline -->
+        <div class="card">
+            <div class="card-header"><h3><i class="fas fa-history"></i> Activity Timeline</h3></div>
+            <div class="card-body">
+                <div class="timeline">
+                    <div class="timeline-item" th:each="u : ${timeline}">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-status"
+                                 th:text="${u.statusChanged?.name()?.replace('_',' ')}"></div>
+                            <p th:text="${u.message}"></p>
+                            <small>
+                                <span th:text="${u.updatedBy?.fullName}"></span> &bull;
+                                <span th:text="${#temporals.format(u.createdAt,'dd MMM yyyy HH:mm')}"></span>
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    const hasExistingProof = /*[[${complaint.resolutionProofPath != null}]]*/ false;
+    const statusSelect = document.getElementById('adminStatusSelect');
+    const proofGroup = document.getElementById('adminProofGroup');
+    const proofInput = document.getElementById('adminProofInput');
+    const descGroup = document.getElementById('adminDescGroup');
+    const form = document.getElementById('adminUpdateForm');
+
+    function syncProofFields() {
+        const isResolved = statusSelect.value === 'RESOLVED';
+        proofGroup.style.display = isResolved ? '' : 'none';
+        descGroup.style.display = isResolved ? '' : 'none';
+        proofInput.required = isResolved && !hasExistingProof;
+    }
+    statusSelect.addEventListener('change', syncProofFields);
+    syncProofFields();
+
+    form.addEventListener('submit', (e) => {
+        if (statusSelect.value === 'RESOLVED' && !hasExistingProof && proofInput.files.length === 0) {
+            e.preventDefault();
+            alert('Please upload a resolution proof image before marking this complaint as resolved.');
+        }
+    });
+    /*]]>*/
+</script>
+</body>
+</html>

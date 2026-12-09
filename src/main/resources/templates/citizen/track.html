@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Track Complaint')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="main-content">
+    <div class="page-header">
+        <h2><i class="fas fa-search"></i> Track Complaint</h2>
+        <a th:href="@{/citizen/dashboard}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Back</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="card form-card">
+        <div class="card-body">
+            <form th:action="@{/citizen/track}" method="post">
+                <div class="form-group">
+                    <label><i class="fas fa-ticket-alt"></i> Enter Ticket Number</label>
+                    <div class="input-group">
+                        <input type="text" name="ticketNumber" class="form-control"
+                               placeholder="e.g. DCRMS-123456" required/>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-search"></i> Track
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Result -->
+    <div th:if="${complaint}" class="card">
+        <div class="card-header">
+            <h3 th:text="${complaint.title}">Complaint</h3>
+            <span class="badge"
+                  th:classappend="'status-' + ${complaint.status.name().toLowerCase().replace('_','-')}"
+                  th:text="${complaint.status.name().replace('_',' ')}"></span>
+        </div>
+        <div class="card-body">
+            <div class="detail-meta">
+                <div class="meta-item">
+                    <span class="meta-label">Ticket</span>
+                    <code th:text="${complaint.ticketNumber}"></code>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Category</span>
+                    <span th:text="${complaint.category?.name()?.replace('_',' ')}">-</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label">Filed</span>
+                    <span th:text="${#temporals.format(complaint.createdAt,'dd MMM yyyy')}"></span>
+                </div>
+            </div>
+
+            <div class="timeline">
+                <div class="timeline-item" th:each="u : ${timeline}">
+                    <div class="timeline-dot"></div>
+                    <div class="timeline-content">
+                        <div class="timeline-status"
+                             th:text="${u.statusChanged?.name()?.replace('_',' ')}"></div>
+                        <p th:text="${u.message}"></p>
+                        <small th:text="${#temporals.format(u.createdAt,'dd MMM yyyy HH:mm')}"></small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

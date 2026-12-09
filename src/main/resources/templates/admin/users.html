@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('User Management')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="main-content">
+    <div class="page-header">
+        <h2><i class="fas fa-users"></i> User Management</h2>
+        <a th:href="@{/admin/dashboard}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Dashboard</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <!-- Create Staff Form -->
+    <div class="card">
+        <div class="card-header"><h3><i class="fas fa-user-plus"></i> Create Staff Account</h3></div>
+        <div class="card-body">
+            <form th:action="@{/admin/users/staff/create}" method="post">
+                <div class="form-row form-row-5">
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" name="fullName" class="form-control" required/>
+                    </div>
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" name="username" class="form-control" required/>
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" name="email" class="form-control" required/>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" name="password" class="form-control" required/>
+                    </div>
+                    <div class="form-group">
+                        <label>Department</label>
+                        <select name="department" class="form-control" required>
+                            <option th:each="d : ${departments}"
+                                    th:value="${d.name()}"
+                                    th:text="${d.name().replace('_',' ')}"></option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-user-plus"></i> Create Staff
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card">
+        <div class="card-header"><h3><i class="fas fa-list"></i> All Users</h3></div>
+        <div class="card-body">
+            <table class="table">
+                <thead>
+                <tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Department</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="u : ${users}">
+                    <td th:text="${u.fullName}"></td>
+                    <td th:text="${u.username}"></td>
+                    <td th:text="${u.email}"></td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${u.role.name() == 'ADMIN' ? 'badge-admin' : u.role.name() == 'STAFF' ? 'badge-staff' : 'badge-citizen'}"
+                              th:text="${u.role.name()}"></span>
+                    </td>
+                    <td th:text="${u.department?.name()?.replace('_',' ') ?: '-'}"></td>
+                    <td>
+                        <span class="badge" th:classappend="${u.enabled ? 'badge-active' : 'badge-inactive'}"
+                              th:text="${u.enabled ? 'Active' : 'Disabled'}"></span>
+                    </td>
+                    <td>
+                        <form th:if="${u.role.name() != 'ADMIN'}"
+                              th:action="@{/admin/users/{id}/toggle(id=${u.id})}" method="post"
+                              style="display:inline">
+                            <button type="submit" class="btn btn-sm"
+                                    th:classappend="${u.enabled ? 'btn-danger' : 'btn-success'}"
+                                    th:text="${u.enabled ? 'Disable' : 'Enable'}">
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</body>
+</html>

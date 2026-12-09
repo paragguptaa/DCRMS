@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Complaint Detail')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="main-content">
+    <div class="page-header">
+        <h2><i class="fas fa-file-alt"></i> Complaint Details</h2>
+        <a th:href="@{/citizen/dashboard}" class="btn btn-outline">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="detail-grid">
+        <!-- Main Info -->
+        <div class="card">
+            <div class="card-header">
+                <h3 th:text="${complaint.title}">Title</h3>
+                <span class="badge"
+                      th:classappend="'status-' + ${complaint.status.name().toLowerCase().replace('_','-')}"
+                      th:text="${complaint.status.name().replace('_',' ')}"></span>
+            </div>
+            <div class="card-body">
+                <div class="detail-meta">
+                    <div class="meta-item">
+                        <span class="meta-label">Ticket Number</span>
+                        <code class="ticket" th:text="${complaint.ticketNumber}"></code>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Category</span>
+                        <span th:text="${complaint.category?.name()?.replace('_',' ')}">-</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Priority</span>
+                        <span class="badge"
+                              th:classappend="'priority-' + ${complaint.priority.name().toLowerCase()}"
+                              th:text="${complaint.priority.name()}"></span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Filed On</span>
+                        <span th:text="${#temporals.format(complaint.createdAt,'dd MMM yyyy HH:mm')}"></span>
+                    </div>
+                    <div class="meta-item" th:if="${complaint.location}">
+                        <span class="meta-label">Location</span>
+                        <span th:text="${complaint.location}"></span>
+                    </div>
+                    <div class="meta-item" th:if="${complaint.assignedTo}">
+                        <span class="meta-label">Assigned To</span>
+                        <span th:text="${complaint.assignedTo.fullName}"></span>
+                    </div>
+                    <div class="meta-item" th:if="${complaint.resolvedAt}">
+                        <span class="meta-label">Resolved On</span>
+                        <span th:text="${#temporals.format(complaint.resolvedAt,'dd MMM yyyy HH:mm')}"></span>
+                    </div>
+                </div>
+                <div class="description-box">
+                    <h4>Description</h4>
+                    <p th:text="${complaint.description}"></p>
+                </div>
+
+                <div class="description-box" th:if="${complaint.imagePath}">
+                    <h4><i class="fas fa-camera"></i> Photo of the Issue</h4>
+                    <a th:href="@{/files/complaint/{id}/image(id=${complaint.id})}" target="_blank">
+                        <img th:src="@{/files/complaint/{id}/image(id=${complaint.id})}" alt="Complaint photo"
+                             style="max-width:280px; border-radius: var(--radius-sm); border:1px solid var(--border);"/>
+                    </a>
+                    <p th:if="${complaint.predictedCategory}" class="text-muted" style="margin-top:.5rem;">
+                        <i class="fas fa-robot"></i> AI suggested category:
+                        <strong th:text="${complaint.predictedCategory}"></strong>
+                        <span th:if="${complaint.predictionConfidence}"
+                              th:text="'(' + ${#numbers.formatDecimal(complaint.predictionConfidence * 100, 0, 0)} + '% confidence)'"></span>
+                    </p>
+                </div>
+
+                <div class="alert alert-warning" th:if="${complaint.duplicateOf}">
+                    <i class="fas fa-clone"></i>
+                    You filed this while an existing complaint
+                    (<a th:href="@{/citizen/complaint/{id}(id=${complaint.duplicateOf.id})}"
+                        th:text="${complaint.duplicateOf.ticketNumber}"></a>) was already active nearby.
+                </div>
+
+                <div class="description-box" th:if="${complaint.resolutionProofPath}">
+                    <h4><i class="fas fa-check-circle"></i> Resolution Proof</h4>
+                    <p th:if="${complaint.resolutionDescription}" th:text="${complaint.resolutionDescription}"></p>
+                    <a th:href="@{/files/complaint/{id}/resolution-proof(id=${complaint.id})}" target="_blank">
+                        <img th:src="@{/files/complaint/{id}/resolution-proof(id=${complaint.id})}" alt="Resolution proof"
+                             style="max-width:280px; border-radius: var(--radius-sm); border:1px solid var(--border);"/>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right column -->
+        <div>
+            <!-- Feedback form (only if resolved and not yet rated) -->
+            <div class="card" th:if="${complaint.status.name() == 'RESOLVED' && complaint.citizenRating == null}">
+                <div class="card-header"><h3><i class="fas fa-star"></i> Rate Resolution</h3></div>
+                <div class="card-body">
+                    <form th:action="@{/citizen/complaint/{id}/feedback(id=${complaint.id})}" method="post">
+                        <div class="form-group">
+                            <label>Rating (1-5)</label>
+                            <select name="rating" class="form-control" required>
+                                <option value="5">⭐⭐⭐⭐⭐ Excellent</option>
+                                <option value="4" selected>⭐⭐⭐⭐ Good</option>
+                                <option value="3">⭐⭐⭐ Average</option>
+                                <option value="2">⭐⭐ Poor</option>
+                                <option value="1">⭐ Very Poor</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Feedback</label>
+                            <textarea name="feedback" class="form-control" rows="3"
+                                      placeholder="Share your experience..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">Submit Feedback</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Existing feedback -->
+            <div class="card" th:if="${complaint.citizenRating != null}">
+                <div class="card-header"><h3><i class="fas fa-star"></i> Your Feedback</h3></div>
+                <div class="card-body">
+                    <p><strong>Rating:</strong>
+                        <span th:text="${complaint.citizenRating} + '/5'"></span></p>
+                    <p th:text="${complaint.citizenFeedback}"></p>
+                </div>
+            </div>
+
+            <!-- Timeline -->
+            <div class="card">
+                <div class="card-header"><h3><i class="fas fa-history"></i> Timeline</h3></div>
+                <div class="card-body">
+                    <div class="timeline">
+                        <div class="timeline-item" th:each="update : ${timeline}">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-content">
+                                <div class="timeline-status"
+                                     th:text="${update.statusChanged?.name()?.replace('_',' ')}"></div>
+                                <p th:text="${update.message}"></p>
+                                <small>
+                                    <span th:text="${update.updatedBy?.fullName}">-</span> &bull;
+                                    <span th:text="${#temporals.format(update.createdAt,'dd MMM yyyy HH:mm')}"></span>
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

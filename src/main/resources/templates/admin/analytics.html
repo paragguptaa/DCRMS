@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Analytics')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="main-content">
+    <div class="page-header">
+        <h2><i class="fas fa-chart-line"></i> Complaint Analytics &amp; Forecasting</h2>
+        <a th:href="@{/admin/dashboard}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Dashboard</a>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="stats-grid stats-grid-5">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i class="fas fa-file-alt"></i></div>
+            <div class="stat-info"><h3 th:text="${kpis.total()}">0</h3><p>Total Complaints</p></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon orange"><i class="fas fa-hourglass-half"></i></div>
+            <div class="stat-info"><h3 th:text="${kpis.pending()}">0</h3><p>Pending</p></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon purple"><i class="fas fa-spinner"></i></div>
+            <div class="stat-info"><h3 th:text="${kpis.inProgress()}">0</h3><p>In Progress</p></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon green"><i class="fas fa-check-circle"></i></div>
+            <div class="stat-info"><h3 th:text="${kpis.resolved()}">0</h3><p>Resolved</p></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon teal"><i class="fas fa-clone"></i></div>
+            <div class="stat-info"><h3 th:text="${kpis.duplicateDetected()}">0</h3><p>Duplicates Detected</p></div>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon blue"><i class="fas fa-stopwatch"></i></div>
+            <div class="stat-info">
+                <h3 th:text="${kpis.avgResolutionHours() != null ? kpis.avgResolutionHours() + 'h' : 'N/A'}">-</h3>
+                <p>Avg. Resolution Time</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon green"><i class="fas fa-percentage"></i></div>
+            <div class="stat-info">
+                <h3 th:text="${kpis.resolutionRatePercent()} + '%'">0%</h3>
+                <p>Resolution Rate</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <!-- Category distribution -->
+        <div class="card">
+            <div class="card-header"><h3><i class="fas fa-chart-pie"></i> Complaints by Category</h3></div>
+            <div class="card-body"><canvas id="categoryChart" height="220"></canvas></div>
+        </div>
+
+        <!-- Monthly trend -->
+        <div class="card">
+            <div class="card-header"><h3><i class="fas fa-chart-bar"></i> Monthly Complaint Trend</h3></div>
+            <div class="card-body"><canvas id="trendChart" height="220"></canvas></div>
+        </div>
+    </div>
+
+    <!-- Forecast -->
+    <div class="card">
+        <div class="card-header"><h3><i class="fas fa-wand-magic-sparkles"></i> Forecasted Complaint Trend</h3></div>
+        <div class="card-body">
+            <div class="alert alert-info" style="margin-bottom:1rem;">
+                <i class="fas fa-info-circle"></i>
+                <span th:text="${forecast.message()}"></span>
+            </div>
+            <canvas id="forecastChart" height="220" th:unless="${#lists.isEmpty(forecast.forecast())}"></canvas>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    const categoryLabels = /*[[${categoryStats.keySet()}]]*/ [];
+    const categoryValues = /*[[${categoryStats.values()}]]*/ [];
+    const trendLabels = /*[[${monthlyTrend.![label]}]]*/ [];
+    const trendValues = /*[[${monthlyTrend.![count]}]]*/ [];
+    const forecastActualLabels = /*[[${forecast.actual().![label]}]]*/ [];
+    const forecastActualValues = /*[[${forecast.actual().![count]}]]*/ [];
+    const forecastLabels = /*[[${forecast.forecast().![label]}]]*/ [];
+    const forecastValues = /*[[${forecast.forecast().![count]}]]*/ [];
+
+    new Chart(document.getElementById('categoryChart'), {
+        type: 'pie',
+        data: {
+            labels: categoryLabels,
+            datasets: [{
+                data: categoryValues,
+                backgroundColor: ['#0f4c81','#00b4a0','#8b5cf6','#e08a0a','#0e9f6e','#e02424','#0369a1']
+            }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } } }
+    });
+
+    new Chart(document.getElementById('trendChart'), {
+        type: 'bar',
+        data: {
+            labels: trendLabels,
+            datasets: [{ label: 'Complaints', data: trendValues, backgroundColor: '#1a6bb5' }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    if (forecastLabels.length > 0) {
+        new Chart(document.getElementById('forecastChart'), {
+            type: 'line',
+            data: {
+                labels: forecastActualLabels.concat(forecastLabels),
+                datasets: [
+                    {
+                        label: 'Actual',
+                        data: forecastActualValues,
+                        borderColor: '#0f4c81',
+                        backgroundColor: 'rgba(15,76,129,.15)',
+                        fill: true,
+                        tension: .3
+                    },
+                    {
+                        label: 'Forecast',
+                        data: Array(forecastActualValues.length - 1).fill(null)
+                            .concat([forecastActualValues[forecastActualValues.length - 1]])
+                            .concat(forecastValues),
+                        borderColor: '#00b4a0',
+                        borderDash: [6, 6],
+                        backgroundColor: 'rgba(0,180,160,.1)',
+                        fill: true,
+                        tension: .3
+                    }
+                ]
+            },
+            options: { scales: { y: { beginAtZero: true } } }
+        });
+    }
+    /*]]>*/
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${title} + ' | DCRMS'">DCRMS</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+</head>
+
+<body>
+<!-- NAVBAR -->
+<nav th:fragment="navbar" class="navbar">
+    <div class="navbar-brand">
+        <i class="fas fa-shield-alt"></i>
+        <span>DCRMS</span>
+    </div>
+    <div class="navbar-menu">
+        <span sec:authentication="name" class="nav-username"></span>
+        <a th:href="@{/dashboard}" class="nav-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+        <!-- Logout must be a POST (with CSRF token, added automatically by th:action) -->
+        <form th:action="@{/auth/logout}" method="post" class="logout-form">
+            <button type="submit" class="nav-link btn-logout">
+                <i class="fas fa-sign-out-alt"></i> Logout
+            </button>
+        </form>
+    </div>
+</nav>
+
+<!-- FLASH MESSAGES -->
+<div th:fragment="alerts">
+    <div th:if="${success}" class="alert alert-success">
+        <i class="fas fa-check-circle"></i>
+        <span th:text="${success}"></span>
+    </div>
+    <div th:if="${error}" class="alert alert-error">
+        <i class="fas fa-exclamation-circle"></i>
+        <span th:text="${error}"></span>
+    </div>
+    <div th:if="${message}" class="alert alert-info">
+        <i class="fas fa-info-circle"></i>
+        <span th:text="${message}"></span>
+    </div>
+</div>
+
+<!-- STATUS BADGE -->
+<th:block th:fragment="statusBadge(status)">
+    <span class="badge"
+          th:classappend="'badge-' + ${status.name().toLowerCase().replace('_','-')}"
+          th:text="${status.name().replace('_',' ')}"></span>
+</th:block>
+
+<!-- PRIORITY BADGE -->
+<th:block th:fragment="priorityBadge(priority)">
+    <span class="badge"
+          th:classappend="'priority-' + ${priority.name().toLowerCase()}"
+          th:text="${priority.name()}"></span>
+</th:block>
+</body>
+</html>

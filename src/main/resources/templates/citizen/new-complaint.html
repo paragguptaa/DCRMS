@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('File Complaint')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+
+<div class="main-content">
+    <div class="page-header">
+        <h2><i class="fas fa-edit"></i> File a New Complaint</h2>
+        <a th:href="@{/citizen/dashboard}" class="btn btn-outline">
+            <i class="fas fa-arrow-left"></i> Back
+        </a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="card form-card">
+        <div class="card-body">
+            <form th:action="@{/citizen/complaint/new}" method="post" enctype="multipart/form-data" id="complaintForm">
+                <div class="form-group">
+                    <label><i class="fas fa-heading"></i> Complaint Title *</label>
+                    <input type="text" name="title" class="form-control"
+                           placeholder="Brief title of your complaint" required maxlength="200"/>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label><i class="fas fa-tags"></i> Category / Department *</label>
+                        <select name="category" id="categorySelect" class="form-control" required>
+                            <option value="">-- Select Department --</option>
+                            <option th:each="dept : ${departments}"
+                                    th:value="${dept.name()}"
+                                    th:text="${dept.name().replace('_',' ')}"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label><i class="fas fa-exclamation-triangle"></i> Priority *</label>
+                        <select name="priority" class="form-control" required>
+                            <option th:each="p : ${priorities}"
+                                    th:value="${p.name()}"
+                                    th:text="${p.name()}"
+                                    th:selected="${p.name() == 'MEDIUM'}"></option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label><i class="fas fa-map-marker-alt"></i> Location <span class="required-star">* required</span></label>
+                    <input type="text" name="location" id="locationInput" class="form-control"
+                           placeholder="Area, street, landmark - or use the button below to detect it" required/>
+                    <div style="margin-top:.5rem;">
+                        <button type="button" id="useLocationBtn" class="btn btn-sm btn-outline">
+                            <i class="fas fa-location-crosshairs"></i> Use My Current Location
+                        </button>
+                        <span id="locationStatus" class="text-muted" style="margin-left:.5rem;"></span>
+                    </div>
+                    <input type="hidden" name="latitude" id="latitudeInput"/>
+                    <input type="hidden" name="longitude" id="longitudeInput"/>
+                </div>
+
+                <div class="form-group">
+                    <label><i class="fas fa-align-left"></i> Detailed Description *</label>
+                    <textarea name="description" id="descriptionInput" class="form-control" rows="6"
+                              placeholder="Describe your complaint in detail..." required maxlength="2000"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label><i class="fas fa-camera"></i> Upload a Photo of the Issue <span class="required-star">* required</span></label>
+                    <input type="file" name="image" id="imageInput" class="form-control" required
+                           accept="image/jpeg,image/png,image/webp"/>
+                    <small class="text-muted">A clear photo is required - it helps staff act faster and lets our AI suggest a category for you.</small>
+
+                    <div id="predictionBox" class="alert alert-info" style="display:none; margin-top:.75rem;">
+                        <i class="fas fa-robot"></i>
+                        AI Suggestion: <strong id="predictionCategory"></strong>
+                        (confidence <span id="predictionConfidence"></span>)
+                        <span id="predictionDemoTag" class="badge badge-warning" style="display:none;">Demo Prediction</span>
+                        <div id="predictionNote" class="text-muted" style="margin-top:.35rem;"></div>
+                        <div style="margin-top:.5rem;">
+                            <button type="button" id="acceptPredictionBtn" class="btn btn-sm btn-primary">Accept Prediction</button>
+                            <button type="button" id="dismissPredictionBtn" class="btn btn-sm btn-outline">Change Category Myself</button>
+                        </div>
+                    </div>
+                    <div id="predictionUnavailable" class="alert alert-warning" style="display:none; margin-top:.75rem;">
+                        <i class="fas fa-triangle-exclamation"></i>
+                        AI suggestion is unavailable right now - please choose the category yourself.
+                    </div>
+                    <input type="hidden" name="predictedCategory" id="predictedCategoryInput"/>
+                    <input type="hidden" name="predictionConfidence" id="predictionConfidenceInput"/>
+                </div>
+
+                <div id="duplicateBox" class="alert alert-warning" style="display:none;">
+                    <i class="fas fa-triangle-exclamation"></i>
+                    <strong>A similar complaint already exists near this location.</strong>
+                    <div style="margin-top:.5rem;">
+                        Ticket: <strong id="dupTicket"></strong> &middot;
+                        <span id="dupTitle"></span> &middot;
+                        Status: <span id="dupStatus"></span> &middot;
+                        ~<span id="dupDistance"></span>m away &middot;
+                        Filed <span id="dupDate"></span>
+                    </div>
+                    <div style="margin-top:.5rem;">
+                        <a id="dupViewLink" href="#" target="_blank" class="btn btn-sm btn-outline">View Existing Complaint</a>
+                        <button type="button" id="continueAnywayBtn" class="btn btn-sm btn-primary">Continue Anyway</button>
+                    </div>
+                </div>
+                <input type="hidden" name="duplicateOfId" id="duplicateOfIdInput"/>
+
+                <div id="formError" class="alert alert-error" style="display:none;"></div>
+
+                <div class="form-actions">
+                    <button type="submit" id="submitBtn" class="btn btn-primary">
+                        <i class="fas fa-paper-plane"></i> Submit Complaint
+                    </button>
+                    <a th:href="@{/citizen/dashboard}" class="btn btn-outline">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    // Maps the AI's free-text category suggestion onto the existing Department enum,
+    // since the two vocabularies don't line up 1:1 - this is only used if the citizen
+    // clicks "Accept Prediction"; otherwise they always pick the category themselves.
+    const CATEGORY_MAP = {
+        'Sanitation': 'SANITATION', 'Road Damage': 'ROADS', 'Water': 'WATER_SUPPLY',
+        'Electricity': 'ELECTRICITY', 'Street Light': 'ELECTRICITY', 'Drainage': 'WATER_SUPPLY',
+        'Public Area': 'GENERAL', 'Other': 'GENERAL'
+    };
+
+    // ---- Feature 1: AI category prediction ----
+    document.getElementById('imageInput').addEventListener('change', async (e) => {
+        const box = document.getElementById('predictionBox');
+        const unavailable = document.getElementById('predictionUnavailable');
+        box.style.display = 'none';
+        unavailable.style.display = 'none';
+        document.getElementById('predictedCategoryInput').value = '';
+        document.getElementById('predictionConfidenceInput').value = '';
+
+        const file = e.target.files[0];
+        if (!file) return;
+        const formData = new FormData();
+        formData.append('image', file);
+        try {
+            const res = await fetch(/*[[@{/citizen/complaint/predict-category}]]*/ '/citizen/complaint/predict-category', {
+                method: 'POST', body: formData, headers: { [csrfHeader]: csrfToken }
+            });
+            if (!res.ok) { unavailable.style.display = ''; return; }
+            const data = await res.json();
+            document.getElementById('predictionCategory').textContent = data.category;
+            document.getElementById('predictionConfidence').textContent = Math.round(data.confidence * 100) + '%';
+            document.getElementById('predictionDemoTag').style.display = data.demo ? '' : 'none';
+
+            let note = data.demo
+                ? 'This is a demo guess, not a trained model result.'
+                : 'AI suggestion (' + (data.method || 'image model') + ') - please verify before submitting.';
+            if (data.lowConfidence) note += ' Confidence is low, so double-check the category.';
+            document.getElementById('predictionNote').textContent = note;
+
+            document.getElementById('predictedCategoryInput').value = data.category;
+            document.getElementById('predictionConfidenceInput').value = data.confidence;
+            box.style.display = '';
+        } catch (err) {
+            console.warn('Prediction unavailable', err);
+            unavailable.style.display = '';
+        }
+    });
+    document.getElementById('acceptPredictionBtn').addEventListener('click', () => {
+        const suggested = document.getElementById('predictionCategory').textContent;
+        const mapped = CATEGORY_MAP[suggested];
+        if (mapped) {
+            const select = document.getElementById('categorySelect');
+            select.value = mapped;
+            document.getElementById('predictionNote').textContent =
+                'Category set to ' + select.options[select.selectedIndex].text + '. You can still change it.';
+        }
+        document.getElementById('acceptPredictionBtn').style.display = 'none';
+    });
+    document.getElementById('dismissPredictionBtn').addEventListener('click', () => {
+        document.getElementById('predictionBox').style.display = 'none';
+    });
+
+    // ---- Location capture + place name (reverse geocoding via OpenStreetMap Nominatim) ----
+    document.getElementById('useLocationBtn').addEventListener('click', () => {
+        const status = document.getElementById('locationStatus');
+        if (!navigator.geolocation) { status.textContent = 'Geolocation not supported by this browser.'; return; }
+        status.textContent = 'Locating...';
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+            const lat = pos.coords.latitude, lon = pos.coords.longitude;
+            document.getElementById('latitudeInput').value = lat;
+            document.getElementById('longitudeInput').value = lon;
+            status.textContent = 'Location captured. Finding place name...';
+            try {
+                const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1'
+                          + '&accept-language=en&lat=' + lat + '&lon=' + lon;
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const name = data.display_name;
+                if (!name) throw new Error('no address');
+                document.getElementById('locationInput').value = name;
+                status.textContent = 'Detected: ' + name;
+            } catch (err) {
+                console.warn('Reverse geocoding failed', err);
+                status.textContent = 'Location captured (' + lat.toFixed(5) + ', ' + lon.toFixed(5)
+                    + '), but the place name could not be fetched - please type the area manually.';
+            }
+        }, (err) => {
+            status.textContent = err.code === 1
+                ? 'Location permission was denied. Allow location access in the browser, or type the area manually.'
+                : 'Could not get your location.';
+        }, { enableHighAccuracy: true, timeout: 15000 });
+    });
+
+    // ---- Feature 2: duplicate check before submit ----
+    let duplicateCheckPassed = false;
+    document.getElementById('complaintForm').addEventListener('submit', async (e) => {
+        if (duplicateCheckPassed) return; // already confirmed, or continuing anyway
+        const formError = document.getElementById('formError');
+        formError.style.display = 'none';
+        if (!document.getElementById('locationInput').value.trim()) {
+            e.preventDefault();
+            formError.textContent = 'Please enter the location of the issue, or click "Use My Current Location".';
+            formError.style.display = '';
+            document.getElementById('locationInput').focus();
+            return;
+        }
+        if (document.getElementById('imageInput').files.length === 0) {
+            e.preventDefault();
+            formError.textContent = 'Please upload a photo of the issue.';
+            formError.style.display = '';
+            return;
+        }
+        const lat = document.getElementById('latitudeInput').value;
+        const lon = document.getElementById('longitudeInput').value;
+        const category = document.getElementById('categorySelect').value;
+        const description = document.getElementById('descriptionInput').value;
+        if (!lat || !lon || !category || !description) return; // not enough info to check - let it submit
+
+        e.preventDefault();
+        try {
+            const res = await fetch(/*[[@{/citizen/complaint/check-duplicate}]]*/ '/citizen/complaint/check-duplicate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', [csrfHeader]: csrfToken },
+                body: JSON.stringify({ category, description, latitude: parseFloat(lat), longitude: parseFloat(lon) })
+            });
+            const data = await res.json();
+            if (data.duplicateFound) {
+                document.getElementById('dupTicket').textContent = data.ticketNumber;
+                document.getElementById('dupTitle').textContent = data.title;
+                document.getElementById('dupStatus').textContent = data.status.replace('_', ' ');
+                document.getElementById('dupDistance').textContent = data.distanceMeters;
+                document.getElementById('dupDate').textContent = new Date(data.createdAt).toLocaleDateString();
+                document.getElementById('dupViewLink').href = '/citizen/complaint/' + data.complaintId;
+                document.getElementById('duplicateOfIdInput').value = data.complaintId;
+                document.getElementById('duplicateBox').style.display = '';
+                document.getElementById('duplicateBox').scrollIntoView({ behavior: 'smooth' });
+            } else {
+                duplicateCheckPassed = true;
+                document.getElementById('complaintForm').requestSubmit();
+            }
+        } catch (err) {
+            console.warn('Duplicate check unavailable, submitting anyway', err);
+            duplicateCheckPassed = true;
+            document.getElementById('complaintForm').requestSubmit();
+        }
+    });
+    document.getElementById('continueAnywayBtn').addEventListener('click', () => {
+        duplicateCheckPassed = true;
+        document.getElementById('duplicateBox').style.display = 'none';
+        document.getElementById('complaintForm').requestSubmit();
+    });
+    /*]]>*/
+</script>
+</body>
+</html>

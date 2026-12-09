@@ -1,0 +1,12 @@
+flask==3.0.3
+numpy
+pandas
+
+# Real image model (CLIP zero-shot) - needed for real category predictions.
+# First run downloads the model (~600 MB) from Hugging Face.
+torch
+transformers
+pillow
+
+# Only needed if you later train your own CNN (training/train_model.py):
+# tensorflow==2.16.1
